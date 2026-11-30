@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <style>
+    .c { fill: #a8501c; }
+    @media (prefers-color-scheme: dark) { .c { fill: #e9a25e; } }
+  </style>
+  <!-- A comma: the pause in "I'm not a lion, I swear" -->
+  <path class="c" d="M16.5 4.5a7 7 0 0 1 7 7c0 7.6-4.9 13.6-11.6 16.3a1.2 1.2 0 0 1-1.3-1.9c2.2-2.5 3.5-4.6 3.9-7A7 7 0 0 1 16.5 4.5Z"/>
+</svg>

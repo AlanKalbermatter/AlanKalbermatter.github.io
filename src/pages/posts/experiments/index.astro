@@ -1,0 +1,49 @@
+---
+import { getCollection } from "astro:content";
+import Layout from "@/layouts/Layout.astro";
+import Header from "@/components/Header.astro";
+import Breadcrumb from "@/components/Breadcrumb.astro";
+import Main from "@/components/Main.astro";
+import Card from "@/components/Card.astro";
+import Footer from "@/components/Footer.astro";
+import { getSortedPosts } from "@/utils/getSortedPosts";
+import { isExperiment } from "@/utils/feed";
+import { getAssetPath } from "@/utils/withBase";
+import config from "@/config";
+
+const experiments = getSortedPosts(await getCollection("posts")).filter(
+  isExperiment
+);
+---
+
+<Layout
+  title={`Experiments | ${config.site.title}`}
+  description="Write-ups of experiments with AI tools, with their metrics, including the ones that didn't work."
+>
+  <Header />
+  <Breadcrumb />
+  <Main
+    pageTitle="Experiments"
+    pageDesc="Things I test with AI tools, with the numbers up front. An abandoned experiment with honest numbers counts."
+  >
+    <p class="text-sm">
+      <a
+        href={getAssetPath("rss/experiments.xml")}
+        class="hover:text-accent underline decoration-dashed underline-offset-4"
+        >RSS for experiments only</a
+      >
+    </p>
+    {
+      experiments.length > 0 ? (
+        <ul>
+          {experiments.map(data => (
+            <Card {...data} />
+          ))}
+        </ul>
+      ) : (
+        <p class="text-muted-foreground my-6">Nothing published yet.</p>
+      )
+    }
+  </Main>
+  <Footer />
+</Layout>

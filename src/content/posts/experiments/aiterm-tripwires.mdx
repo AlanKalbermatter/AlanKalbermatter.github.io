@@ -1,0 +1,115 @@
+---
+title: "Tripwires: telling idle agents that something changed"
+description: "I stopped making Claude Code sessions poll for news and pushed changes into them as events instead. Early numbers, and why my baseline keeps moving."
+pubDatetime: 2026-11-30T12:00:00-03:00
+draft: true
+tags: ["aiterm", "claude-code", "harness-engineering", "mcp", "experiments"]
+aiAssist:
+  share: "~90%"
+  note: "Claude Code (Opus 5.5) wrote this first draft from my design notes, my measurement script's output and a short interview. I still have to rewrite it in my own words and check every number before publishing."
+sources: []
+experiment:
+  hypothesis: "If changes in my issue tracker, code host and team chat reach idle Claude Code sessions as events, I'll stop typing 'go check X' prompts: my check asks per active day should fall well below the baseline recorded at launch."
+  setup:
+    tool: "AITerm (my macOS terminal for running many Claude Code sessions)"
+    model: "claude-opus-5-5 (99.8% of assistant turns since launch)"
+    harness: "Claude Code with a custom MCP server declared as a channel, plus a 60-second re-check daemon that uses no LLM"
+    versions:
+      claude-code: "2.1.332 on 2026-11-30 (it updated during the window)"
+      aiterm: "d999560"
+  metrics:
+    - name: "Check asks per active day (baseline recorded at launch)"
+      value: 0.67
+      unit: "asks"
+      baseline: 1.4
+    - name: "Check asks per 100 prompts (baseline: 30 days before launch)"
+      value: 1.86
+      unit: "asks"
+      baseline: 3.59
+    - name: "Tripwire events delivered to sessions"
+      value: 26
+      unit: "events"
+    - name: "Auto-fixes pushed on my own branches"
+      value: "TODO(alan)"
+      unit: ""
+    - name: "Re-check failure rate"
+      value: "TODO(alan)"
+      unit: ""
+  runs: 9
+  repo: "https://github.com/AlanKalbermatter/AlanKalbermatter.github.io/tree/main/notebooks/aiterm-tripwires"
+  status: running
+---
+
+{/*
+  Draft written by Claude from Alan's ADR, measure.py output and interview answers.
+  Never invent numbers: anything not measured stays TODO(alan).
+  Anonymization: fully generic. No product names for the tracker, code host, chat or review bot.
+*/}
+
+I run a lot of Claude Code sessions at once, and for a while a surprising share of my prompts were some version of "go check whether anyone answered." Each of those costs a full turn and a round of tool calls whether or not anything changed, and nothing tells a session that a reply arrived. So I built Tripwires: when a session reads something, that sets a wire, and a change trips it.
+
+This is an experiment write-up with the numbers up front, and the honest summary is that it is **still running**. The early signal points the right way, but my baseline moves depending on how I measure it, and the absolute counts are small. Details below.
+
+## What I built
+
+TODO(alan): one paragraph in your own words on the moment that made you build it (the week before launch had the highest count of check asks in the data: 6 on 2026-11-18).
+
+The design has three parts, and only the middle one runs on a timer.
+
+```mermaid
+flowchart LR
+  S[Claude Code session] -- reads a ticket, review or thread --> H[hook caches what was read]
+  H --> D[re-check daemon, every 60 s, no LLM]
+  D -- something changed --> E[events file per session]
+  E --> M[MCP server declared as a channel]
+  M -- notification --> S
+```
+
+The diagram shows the loop: reading something registers it; a plain script (no model calls) re-fetches a small snapshot of each registered item every minute; differences become events that an MCP server pushes back into the session, even while it sits idle.
+
+1. **Reading sets the wire.** A hook on the session's tool calls caches what it read through the tracker, code host and chat integrations. A session can also add or mute a target explicitly.
+2. **A dumb daemon checks.** A background job re-fetches a small snapshot of each target every 60 seconds with local credentials. It makes no LLM calls. It reports only some changes: a new comment or reply when the last author is someone other than me, a status change, and a pipeline only when it finishes. A session's events go out together once the oldest has waited five minutes, so one burst of activity becomes one interruption instead of five.
+3. **The session hears about it.** My MCP server declares itself a Claude Code channel, so it can push a notification into a session that is waiting for input. TODO(alan): link the Claude Code docs for channels (only a page you or Claude actually opened).
+
+The instructions that come with each event matter as much as the plumbing. The session looks into the change read-only and tells me in two lines what happened: the cause of a failed job, or what a comment is asking of me. It writes nothing in response without my OK, with two exceptions I chose deliberately. Both apply only to my own branches, never `main`, never a force push: comments from an AI code-review bot on changes I opened, and a pipeline that just failed. The session fixes the problem, runs the tests and pushes. If the tests fail or the fix is unclear, it stops before the push.
+
+One practical snag: a self-written channel only loads with a development flag that asks for confirmation every time Claude Code starts. My terminal adds the flag to every session it launches and confirms the dialog itself, but only when the dialog lists exactly my server.
+
+## Method
+
+The metric is **check asks**: prompts I typed that pair a go-look verb ("check", "any update", and the Spanish ones I actually use) with a source word (ticket, review, pipeline, thread, comment, an issue key). A script counts them per day from my local Claude Code transcripts. It keeps only typed prompts of up to 400 characters and drops the formats my terminal injects on its own. The aggregate per-day counts, with no prompt text, are in [`notebooks/aiterm-tripwires`](https://github.com/AlanKalbermatter/AlanKalbermatter.github.io/tree/main/notebooks/aiterm-tripwires).
+
+On launch day (2026-11-19) the same script put the baseline at about **1.4 check asks per active day over 27 days**. That number is the fixed reference in the table above. "Runs" in the table is the number of active days observed after launch: 9 so far.
+
+## Results so far
+
+After launch I typed **6 check asks in 9 active days (0.67 per day)**, against the launch-day baseline of 1.4. Normalized by how much I worked, that's **1.86 per 100 prompts**, against 3.59 in the 30 days before launch. The daemon delivered **26 events** into sessions in that time.
+
+That looks like a halving. I don't trust it yet, and the main reason is that **the baseline depends on the window**:
+
+| Baseline window                    | Active days | Check asks per day | Per 100 prompts |
+| ---------------------------------- | ----------- | ------------------ | --------------- |
+| Recorded at launch (27 days)       | 27          | ~1.4               | not recorded    |
+| Recomputed today, 21 days          | 7           | 1.57               | 4.04            |
+| Recomputed today, 30 days          | 12          | 1.17               | 3.59            |
+| Recomputed today, 45 days          | 23          | 0.83               | 2.81            |
+| **After launch**                   | **9**       | **0.67**           | **1.86**        |
+
+The further back the window reaches, the lower the baseline, so the measured effect shrinks from roughly 57% fewer asks per day to about 20%. Two things drive that. The oldest transcript still on disk is from 2026-11-03, so older days are thin or missing (TODO(alan): confirm why; likely Claude Code's transcript cleanup, and link the setting's docs). And the week right before launch was unusually busy with check asks, which is part of why I built this; comparing against a spike flatters any intervention.
+
+## Threats to validity
+
+- **Tiny counts.** Six asks after launch. One busy afternoon changes the result.
+- **A regex proxy.** It misses paraphrases and can count false positives in both periods.
+- **One user, no control.** I built the tool and I'm the one measured. Knowing about the experiment may have changed how I prompt.
+- **Workload changes.** Per-100-prompts helps, but the mix of work (more reviews, fewer releases) also changes how often there is anything to check.
+- **Partial uptime.** TODO(alan): the re-check failure rate needs a denominator. The daemon logs failures but not successful fetches, so I can't compute it yet.
+
+## What's next
+
+- Keep collecting until about 2026-12-19, 30 days after launch, and compare against the baseline frozen at launch only.
+- Start logging successful fetches so the failure rate has a denominator.
+- Count the auto-fixes the sessions pushed. TODO(alan): where to count them from (git history of my branches, or the daemon's event metadata).
+- Measure what I actually care about, which is time-to-notice: how long a reply or a failed pipeline waited before I knew. Check asks only stand in for it.
+
+TODO(alan): closing paragraph in your own words. Would you keep Tripwires even if the numbers come back flat?

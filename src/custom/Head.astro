@@ -1,0 +1,28 @@
+---
+// Rendered in <head> on every page, after the theme's own tags.
+// AstroPaper never changes this file after release.
+// No analytics or trackers on this site, by design.
+import { getAssetPath } from "@/utils/withBase";
+import config from "@/config";
+
+type Props = {
+  title: string;
+  description: string;
+};
+
+const feeds = [
+  { path: "rss/essays.xml", title: `${config.site.title}: essays` },
+  { path: "rss/experiments.xml", title: `${config.site.title}: experiments` },
+];
+---
+
+{
+  feeds.map(f => (
+    <link
+      rel="alternate"
+      type="application/rss+xml"
+      title={f.title}
+      href={new URL(getAssetPath(f.path), Astro.site)}
+    />
+  ))
+}

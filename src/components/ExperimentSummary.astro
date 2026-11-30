@@ -1,0 +1,169 @@
+---
+import type { CollectionEntry } from "astro:content";
+
+type Props = {
+  experiment: NonNullable<CollectionEntry<"posts">["data"]["experiment"]>;
+};
+
+const { experiment } = Astro.props;
+const { hypothesis, setup, metrics, runs, cost, repo, status } = experiment;
+
+const fmt = (v: number | string) =>
+  typeof v === "number" ? v.toLocaleString("en-US") : v;
+
+/** Δ only when both sides are numbers. No good/bad colouring: direction depends on the metric. */
+function delta(value: number | string, baseline?: number | string) {
+  if (typeof value !== "number" || typeof baseline !== "number") return "";
+  const diff = value - baseline;
+  const sign = diff > 0 ? "+" : diff < 0 ? "−" : "±";
+  const abs = Math.abs(diff).toLocaleString("en-US", {
+    maximumFractionDigits: 2,
+  });
+  const pct =
+    baseline !== 0
+      ? ` (${sign}${Math.abs((diff / baseline) * 100).toFixed(0)}%)`
+      : "";
+  return `${sign}${abs}${pct}`;
+}
+
+const hasBaseline = metrics.some(m => m.baseline !== undefined);
+const versions = Object.entries(setup.versions);
+const statusLabel = {
+  running: "Running",
+  concluded: "Concluded",
+  abandoned: "Abandoned",
+}[status];
+---
+
+<section
+  aria-labelledby="experiment-summary"
+  class="border-border bg-muted/40 my-8 rounded border p-4 sm:p-5"
+>
+  <div class="flex flex-wrap items-baseline justify-between gap-2">
+    <h2 id="experiment-summary" class="text-lg font-semibold">Experiment</h2>
+    <span
+      class:list={[
+        "meta-label rounded border px-2 py-0.5",
+        status === "abandoned" ? "border-muted-foreground" : "border-accent",
+      ]}
+    >
+      Status: {statusLabel}
+    </span>
+  </div>
+
+  <p class="mt-3">
+    <span class="meta-label me-2">Hypothesis</span>
+    {hypothesis}
+  </p>
+
+  <div class="table-wrapper mt-4 overflow-x-auto" tabindex="0">
+    <table class="w-full border-collapse text-sm">
+      <caption class="sr-only">Results</caption>
+      <thead>
+        <tr class="border-border border-b text-start">
+          <th scope="col" class="py-1.5 pe-3 text-start font-semibold">
+            Metric
+          </th>
+          <th scope="col" class="py-1.5 pe-3 text-end font-semibold">Result</th>
+          {
+            hasBaseline && (
+              <>
+                <th scope="col" class="py-1.5 pe-3 text-end font-semibold">
+                  Baseline
+                </th>
+                <th scope="col" class="py-1.5 text-end font-semibold">
+                  Δ
+                </th>
+              </>
+            )
+          }
+        </tr>
+      </thead>
+      <tbody class="font-mono">
+        {
+          metrics.map(m => (
+            <tr class="border-border border-b last:border-0">
+              <th
+                scope="row"
+                class="font-app py-1.5 pe-3 text-start font-normal"
+              >
+                {m.name}
+              </th>
+              <td class="py-1.5 pe-3 text-end whitespace-nowrap">
+                {fmt(m.value)} {m.unit}
+              </td>
+              {hasBaseline && (
+                <>
+                  <td class="text-muted-foreground py-1.5 pe-3 text-end whitespace-nowrap">
+                    {m.baseline !== undefined
+                      ? `${fmt(m.baseline)} ${m.unit}`
+                      : "—"}
+                  </td>
+                  <td class="py-1.5 text-end whitespace-nowrap">
+                    {delta(m.value, m.baseline) || "—"}
+                  </td>
+                </>
+              )}
+            </tr>
+          ))
+        }
+      </tbody>
+    </table>
+  </div>
+
+  <dl
+    class="[&>dt]:meta-label mt-4 grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 text-sm [&>dt]:pt-0.5"
+  >
+    <dt>Tool</dt>
+    <dd>{setup.tool}</dd>
+    <dt>Model</dt>
+    <dd>{setup.model}</dd>
+    <dt>Harness</dt>
+    <dd>{setup.harness}</dd>
+    {
+      versions.length > 0 && (
+        <>
+          <dt>Versions</dt>
+          <dd class="font-mono">
+            {versions.map(([k, v]) => `${k} ${v}`).join(" · ")}
+          </dd>
+        </>
+      )
+    }
+    <dt>Runs</dt>
+    <dd class="font-mono">{runs}</dd>
+    {
+      cost && (
+        <>
+          <dt>Cost</dt>
+          <dd>
+            <span class="font-mono">
+              {cost.amount.toLocaleString("en-US", {
+                style: "currency",
+                currency: cost.currency,
+              })}
+            </span>
+            {cost.note && (
+              <span class="text-muted-foreground"> · {cost.note}</span>
+            )}
+          </dd>
+        </>
+      )
+    }
+    {
+      repo && (
+        <>
+          <dt>Data</dt>
+          <dd>
+            <a
+              href={repo}
+              class="hover:text-accent break-all underline decoration-dashed underline-offset-4"
+            >
+              Raw data, scripts and transcripts
+            </a>
+          </dd>
+        </>
+      )
+    }
+  </dl>
+</section>

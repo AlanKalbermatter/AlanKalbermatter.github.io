@@ -1,0 +1,70 @@
+---
+// Rendered on each post page, after the share links and before the
+// previous/next links. AstroPaper never changes this file after release.
+//
+// Shows the post's primary sources and the AI-assistance disclosure
+// built from the required `aiAssist` frontmatter field.
+import type { CollectionEntry } from "astro:content";
+import { getAssetPath } from "@/utils/withBase";
+
+type Props = {
+  post: CollectionEntry<"posts">;
+};
+
+const { post } = Astro.props;
+const { sources, aiAssist } = post.data;
+const noAi = /^~?0%$/.test(aiAssist.share);
+---
+
+{
+  sources.length > 0 && (
+    <section aria-labelledby="sources-heading" class="mb-6">
+      <h2 id="sources-heading" class="text-lg font-semibold">
+        Sources
+      </h2>
+      <ol class="marker:text-accent mt-2 list-decimal ps-6 text-sm">
+        {sources.map(s => (
+          <li class="my-1">
+            <a
+              href={s.url}
+              class="hover:text-accent underline decoration-dashed underline-offset-4"
+            >
+              {s.title}
+            </a>
+            <span class="text-muted-foreground ms-1 font-mono text-xs break-all">
+              {new URL(s.url).hostname}
+            </span>
+          </li>
+        ))}
+      </ol>
+    </section>
+  )
+}
+
+<aside
+  aria-label="AI assistance"
+  class="border-border text-muted-foreground border-s-2 ps-4 text-sm"
+>
+  <p>
+    <span class="meta-label me-1">AI assistance</span>
+    {
+      noAi ? (
+        <span>None in the wording of this post.</span>
+      ) : (
+        <span>
+          About{" "}
+          <strong class="text-foreground">
+            {aiAssist.share.replace("~", "")}
+          </strong>{" "}
+          of the wording was AI-assisted.
+        </span>
+      )
+    }{" "}
+    {aiAssist.note}{" "}
+    <a
+      href={getAssetPath("about#how-i-use-ai-to-write")}
+      class="hover:text-accent underline decoration-dashed underline-offset-4"
+      >How I use AI to write</a
+    >.
+  </p>
+</aside>
