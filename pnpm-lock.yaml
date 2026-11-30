@@ -66,6 +66,9 @@ importers:
       '@astrojs/check':
         specifier: ^0.9.12
         version: 0.9.12(@emnapi/runtime@1.11.3)(prettier-plugin-astro@0.14.1)(prettier@3.10.1)(typescript@6.0.3)
+      '@emnapi/runtime':
+        specifier: ^1.11.3
+        version: 1.11.3
       '@pagefind/default-ui':
         specifier: ^1.6.0
         version: 1.6.0
